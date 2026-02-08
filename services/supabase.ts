@@ -1,7 +1,11 @@
-
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = 'https://sboybymcyglhdpqeudun.supabase.co';
-const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNib3lieW1jeWdsaGRwcWV1ZHVuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM1Mjk3NDIsImV4cCI6MjA3OTEwNTc0Mn0.cI1FthZt5ei6peKxyLLUxeeJvgOVs0u8ZwFoeJXelgA';
+// Accessing Vercel Environment Variables securely
+const supabaseUrl = process.env.VITE_SUPABASE_URL || '';
+const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || '';
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  console.warn("Supabase credentials missing. Make sure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set in your Vercel Environment Variables.");
+}
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);

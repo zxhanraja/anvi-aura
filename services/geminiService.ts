@@ -3,6 +3,7 @@ import { GoogleGenAI } from "@google/genai";
 import { CyclePhase, ChatMessage } from "../types";
 
 const getClient = () => {
+  // Using the mandatory environment variable for Gemini API
   return new GoogleGenAI({ apiKey: process.env.API_KEY });
 };
 
@@ -73,11 +74,10 @@ export const getWellnessTip = async (phase: CyclePhase, symptoms: string[]): Pro
     });
     return response.text.trim();
   } catch (error) {
-     return "Warm water mein thoda salt daal ke bath lo, it will feel like a spa!";
+    return "Warm water mein thoda salt daal ke bath lo, it will feel like a spa!";
   }
 };
 
-// Added getPartnerTip to provide supportive advice for the partner (Zeeshan) in Hinglish.
 export const getPartnerTip = async (phase: CyclePhase): Promise<string> => {
   const ai = getClient();
   try {
@@ -90,6 +90,6 @@ export const getPartnerTip = async (phase: CyclePhase): Promise<string> => {
     });
     return response.text.trim();
   } catch (error) {
-     return "Anvi jaan ko aaj thoda extra pampering aur unki favorite hot drink offer karo, she needs your support!";
+    return "Anvi jaan ko aaj thoda extra pampering aur unki favorite hot drink offer karo, she needs your support!";
   }
 };
