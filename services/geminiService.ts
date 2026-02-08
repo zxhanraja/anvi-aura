@@ -3,8 +3,9 @@ import { GoogleGenAI } from "@google/genai";
 import { CyclePhase, ChatMessage } from "../types";
 
 const getClient = () => {
-  // Using the mandatory environment variable for Gemini API
-  return new GoogleGenAI({ apiKey: process.env.API_KEY });
+  // Try Vite's import.meta.env first, then fallback to process.env (for various build tools)
+  const apiKey = import.meta.env.VITE_GEMINI_API_KEY || (typeof process !== 'undefined' ? process.env.VITE_GEMINI_API_KEY : '');
+  return new GoogleGenAI({ apiKey });
 };
 
 const ANVI_SYSTEM_PROMPT = `

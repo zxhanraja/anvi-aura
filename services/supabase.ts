@@ -7,9 +7,9 @@ import { createClient } from '@supabase/supabase-js';
  */
 
 const getSupabaseCredentials = () => {
-  // Try both common naming patterns for maximum compatibility
-  const url = process.env.VITE_SUPABASE_URL || '';
-  const key = process.env.VITE_SUPABASE_ANON_KEY || '';
+  // Check both import.meta.env and process.env for maximum compatibility
+  const url = import.meta.env.VITE_SUPABASE_URL || (typeof process !== 'undefined' ? process.env.VITE_SUPABASE_URL : '') || '';
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY || (typeof process !== 'undefined' ? process.env.VITE_SUPABASE_ANON_KEY : '') || '';
 
   return { url, key };
 };
