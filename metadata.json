@@ -1,0 +1,8 @@
+{
+  "name": "Anvi's Aura | Elite Health Space",
+  "description": "A high-fidelity, functional cycle companion for Anvi. Featuring interactive relief timers, AI-powered hormonal analytics, and partner synchronization.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
