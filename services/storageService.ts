@@ -3,13 +3,13 @@ import { AppData, UserSettings, DailyLog, Flow, CyclePhase, Symptom, PartnerNote
 import { supabase } from './supabase';
 
 const STORAGE_KEY = 'anvi_aura_data_v6';
-const DB_ID = 'anvi_v6'; 
+const DB_ID = 'anvi_v6';
 
 const DEFAULT_SETTINGS: UserSettings = {
   name: 'Anvi',
   averageCycleLength: 28,
   averagePeriodLength: 5,
-  lastPeriodStart: new Date(Date.now() - 86400000 * 5).toISOString().split('T')[0], 
+  lastPeriodStart: new Date(Date.now() - 86400000 * 5).toISOString().split('T')[0],
   partnerPin: '1111',
   intimatePin: '0000',
   theme: 'light',
@@ -25,15 +25,22 @@ const DEFAULT_DATA: AppData = {
 };
 
 export const getLocalAppData = (): AppData => {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored) {
-    const parsed = JSON.parse(stored);
-    return { ...DEFAULT_DATA, ...parsed };
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      return { ...DEFAULT_DATA, ...parsed };
+    }
+  } catch (e) {
+    console.warn("Failed to parse local storage", e);
   }
   return DEFAULT_DATA;
 };
 
 export const syncWithCloud = async (): Promise<AppData> => {
+  // If supabase failed to init, just return local data immediately
+  if (!supabase) return getLocalAppData();
+
   try {
     const { data, error } = await supabase
       .from('sync_store')
@@ -41,28 +48,35 @@ export const syncWithCloud = async (): Promise<AppData> => {
       .eq('id', DB_ID)
       .single();
 
-    if (error) return getLocalAppData();
+    if (error) {
+      console.warn("Cloud sync error, falling back to local:", error.message);
+      return getLocalAppData();
+    }
 
     if (data && data.data) {
-       const cloudData = data.data as AppData;
-       localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudData));
-       return cloudData;
+      const cloudData = data.data as AppData;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudData));
+      return cloudData;
     } else {
-       await saveToCloud(getLocalAppData());
-       return getLocalAppData();
+      // Seed the cloud if empty
+      const local = getLocalAppData();
+      await saveToCloud(local);
+      return local;
     }
   } catch (e) {
+    console.error("Cloud sync exception:", e);
     return getLocalAppData();
   }
 };
 
 const saveToCloud = async (data: AppData) => {
+  if (!supabase) return;
   try {
     await supabase
       .from('sync_store')
       .upsert({ id: DB_ID, data: data });
   } catch (e) {
-    // Silent fail
+    console.error("Failed to save to cloud:", e);
   }
 };
 
@@ -145,9 +159,9 @@ export const uploadAvatar = async (file: File): Promise<string | null> => {
     const reader = new FileReader();
     reader.onloadend = () => {
       const base64String = reader.result as string;
-      updateSettings({ 
+      updateSettings({
         avatarUrl: base64String,
-        avatarUploadDate: new Date().toISOString() 
+        avatarUploadDate: new Date().toISOString()
       });
       resolve(base64String);
     };
@@ -168,15 +182,15 @@ export const getLatestPeriodStartDate = (data: AppData): string => {
   let startDate = datesWithFlow[0];
 
   while (true) {
-      const prevDate = new Date(currentDate);
-      prevDate.setDate(prevDate.getDate() - 1);
-      const prevDateStr = prevDate.toISOString().split('T')[0];
-      if (logs[prevDateStr] && logs[prevDateStr].flow !== Flow.None) {
-          currentDate = prevDate;
-          startDate = prevDateStr;
-      } else {
-          break;
-      }
+    const prevDate = new Date(currentDate);
+    prevDate.setDate(prevDate.getDate() - 1);
+    const prevDateStr = prevDate.toISOString().split('T')[0];
+    if (logs[prevDateStr] && logs[prevDateStr].flow !== Flow.None) {
+      currentDate = prevDate;
+      startDate = prevDateStr;
+    } else {
+      break;
+    }
   }
 
   if (new Date(startDate) > new Date(data.settings.lastPeriodStart)) return startDate;
@@ -184,39 +198,39 @@ export const getLatestPeriodStartDate = (data: AppData): string => {
 };
 
 export const calculateCycleStats = (data: AppData) => {
-    const startDateStr = getLatestPeriodStartDate(data);
-    const startDate = new Date(startDateStr);
-    const today = new Date();
-    
-    const start = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
-    const now = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    
-    const diffTime = now.getTime() - start.getTime();
-    const currentCycleDay = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
-    
-    let currentPhase = CyclePhase.Follicular;
-    const len = data.settings.averageCycleLength;
-    const pLen = data.settings.averagePeriodLength;
-    
-    if (currentCycleDay <= pLen) {
-        currentPhase = CyclePhase.Menstrual;
-    } else if (currentCycleDay >= len - 15 && currentCycleDay <= len - 12) {
-        currentPhase = CyclePhase.Ovulation;
-    } else if (currentCycleDay > len - 12) {
-        currentPhase = CyclePhase.Luteal;
-    }
-    
-    const nextPeriodDate = new Date(start);
-    nextPeriodDate.setDate(start.getDate() + len);
-    
-    const nextPeriodTime = new Date(nextPeriodDate.getFullYear(), nextPeriodDate.getMonth(), nextPeriodDate.getDate());
-    const daysUntil = Math.ceil((nextPeriodTime.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  const startDateStr = getLatestPeriodStartDate(data);
+  const startDate = new Date(startDateStr);
+  const today = new Date();
 
-    return {
-        currentCycleDay: Math.max(1, currentCycleDay),
-        currentPhase,
-        startDate: startDateStr,
-        nextPeriodDate,
-        daysUntil
-    };
+  const start = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+  const now = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+  const diffTime = now.getTime() - start.getTime();
+  const currentCycleDay = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+  let currentPhase = CyclePhase.Follicular;
+  const len = data.settings.averageCycleLength;
+  const pLen = data.settings.averagePeriodLength;
+
+  if (currentCycleDay <= pLen) {
+    currentPhase = CyclePhase.Menstrual;
+  } else if (currentCycleDay >= len - 15 && currentCycleDay <= len - 12) {
+    currentPhase = CyclePhase.Ovulation;
+  } else if (currentCycleDay > len - 12) {
+    currentPhase = CyclePhase.Luteal;
+  }
+
+  const nextPeriodDate = new Date(start);
+  nextPeriodDate.setDate(start.getDate() + len);
+
+  const nextPeriodTime = new Date(nextPeriodDate.getFullYear(), nextPeriodDate.getMonth(), nextPeriodDate.getDate());
+  const daysUntil = Math.ceil((nextPeriodTime.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+
+  return {
+    currentCycleDay: Math.max(1, currentCycleDay),
+    currentPhase,
+    startDate: startDateStr,
+    nextPeriodDate,
+    daysUntil
+  };
 };
